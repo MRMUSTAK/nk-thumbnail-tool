@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NK Thumbnail Tool — Thumbnail बनाओ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #111; color: #fff; padding: 16px; }
+  h1 { font-size: 24px; text-align: center; margin-bottom: 4px; }
+  .sub { text-align: center; color: #aaa; margin-bottom: 16px; font-size: 14px; }
+  .box { max-width: 760px; margin: 0 auto; }
+  label { display: block; margin: 14px 0 6px; font-weight: bold; font-size: 15px; }
+  input[type="text"], textarea, select {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #444;
+    background: #222; color: #fff; font-size: 16px;
+  }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 140px; }
+  input[type="color"] { width: 100%; height: 48px; border: none; border-radius: 10px; background: #222; }
+  input[type="range"] { width: 100%; height: 36px; }
+  button {
+    width: 100%; padding: 16px; margin-top: 18px; border: none; border-radius: 12px;
+    background: #e62117; color: #fff; font-size: 18px; font-weight: bold; cursor: pointer;
+  }
+  button:active { background: #b3120d; }
+  canvas { width: 100%; height: auto; border-radius: 12px; margin-top: 18px; background: #000; }
+  .credit { text-align: center; color: #888; margin-top: 16px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🎬 NK Thumbnail Tool</h1>
+  <p class="sub">अपना Thumbnail खुद बनाओ — मुफ़्त, बिना watermark</p>
+
+  <label>1. Size चुनो (कहाँ लगाना है?)</label>
+  <select id="size">
+    <option value="1280x720">YouTube Video (1280 × 720)</option>
+    <option value="1080x1920">Shorts / Reel (1080 × 1920)</option>
+  </select>
+
+  <label>2. Photo लगाओ (चाहो तो)</label>
+  <input type="file" id="photo" accept="image/*">
+
+  <label>3. बड़ा Text लिखो</label>
+  <textarea id="text" rows="2" placeholder="जैसे: नया Cartoon आ गया!">नया Cartoon आ गया!</textarea>
+
+  <div class="row">
+    <div>
+      <label>Text का रंग</label>
+      <input type="color" id="textColor" value="#ffff00">
+    </div>
+    <div>
+      <label>पीछे का रंग (Background)</label>
+      <input type="color" id="bgColor" value="#0033aa">
+    </div>
+  </div>
+
+  <label>4. Text कितना बड़ा?</label>
+  <input type="range" id="textSize" min="40" max="220" value="110">
+
+  <label>Text कहाँ रखना है?</label>
+  <select id="textPos">
+    <option value="bottom">नीचे (Bottom)</option>
+    <option value="middle">बीच में (Middle)</option>
+    <option value="top">ऊपर (Top)</option>
+  </select>
+
+  <canvas id="canvas" width="1280" height="720"></canvas>
+
+  <button id="download">⬇️ Thumbnail Download करो (PNG)</button>
+  <p class="credit">Made by NK • NK RIDER 77 • Instagram @ix_boy_775</p>
+</div>
+
+<script>
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var img = null;
+
+  function draw() {
+    var parts = document.getElementById('size').value.split('x');
+    var W = parseInt(parts[0], 10), H = parseInt(parts[1], 10);
+    canvas.width = W; canvas.height = H;
+
+    // Background colour
+    ctx.fillStyle = document.getElementById('bgColor').value;
+    ctx.fillRect(0, 0, W, H);
+
+    // Photo (cover the whole canvas, centre crop)
+    if (img) {
+      var scale = Math.max(W / img.width, H / img.height);
+      var w = img.width * scale, h = img.height * scale;
+      ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    }
+
+    // Text
+    var text = document.getElementById('text').value.trim();
+    if (!text) return;
+    var size = parseInt(document.getElementById('textSize').value, 10);
+    if (H > W) size = Math.round(size * 1.2); // bigger text for Shorts
+    ctx.font = 'bold ' + size + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Wrap text into lines that fit the width
+    var words = text.split(/\s+/), lines = [], line = '';
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > W * 0.92 && line) { lines.push(line); line = words[i]; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+
+    var lineH = size * 1.15, blockH = lines.length * lineH;
+    var pos = document.getElementById('textPos').value;
+    var startY = pos === 'top' ? blockH / 2 + 30
+               : pos === 'middle' ? H / 2
+               : H - blockH / 2 - 30;
+
+    for (var j = 0; j < lines.length; j++) {
+      var y = startY - blockH / 2 + lineH * (j + 0.5);
+      ctx.lineWidth = Math.max(6, size / 8);
+      ctx.strokeStyle = '#000000';
+      ctx.strokeText(lines[j], W / 2, y);
+      ctx.fillStyle = document.getElementById('textColor').value;
+      ctx.fillText(lines[j], W / 2, y);
+    }
+  }
+
+  document.getElementById('photo').addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      img = new Image();
+      img.onload = draw;
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  ['size', 'text', 'textColor', 'bgColor', 'textSize', 'textPos'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', draw);
+    document.getElementById(id).addEventListener('change', draw);
+  });
+
+  document.getElementById('download').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.download = 'nk-thumbnail.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  draw();
+</script>
+</body>
+</html>
